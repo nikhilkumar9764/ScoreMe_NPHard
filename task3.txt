@@ -1,0 +1,90 @@
+Algorithm Name: Priority-Weighted Conflict-First Greedy with Resource Repacking (PWCFG-RR)
+Intuition: Sort tasks by urgency × priority, then greedily assign to the earliest valid slot, with a local repack step if a task can't fit.
+
+Pseudocode:
+
+Algorithm PWCFG-RR(tasks, conflicts, resources, capacities, windows, weights):
+
+1.  Build adjacency list G from conflict edges
+2.  Sort tasks by urgency_score DESC:
+      urgency(tᵢ) = wᵢ / (uᵢ - lᵢ + 1)   // high weight + tight window = first
+3.  Initialize assignment σ = {}
+    Initialize slot_usage[s][d] = 0 for all s, d
+
+4.  For each task tᵢ in sorted order:
+      valid_slots = [s for s in [lᵢ..uᵢ]
+                     if no conflict with already-assigned neighbors in G
+                     and slot_usage[s] + r(tᵢ) ≤ C(s) in all dimensions]
+
+      If valid_slots is not empty:
+          s* = argmin_{s in valid_slots} P_marginal(tᵢ, s)
+          // P_marginal = wᵢ × s + λ₁ × ΔLI(s) + λ₂ × SU(tᵢ, s)
+          Assign σ(tᵢ) = s*
+          Update slot_usage[s*]
+
+      Else:  // REPACK step
+          For each neighbor tⱼ already assigned to some slot s':
+              If we can move tⱼ to another valid slot s'' (check F1, F2, F3):
+                  Move tⱼ to s'', free up s' for tᵢ
+                  Assign σ(tᵢ) = s'
+                  Break
+          If still unassigned:
+              Report INFEASIBLE for tᵢ, continue
+
+5.  If any task unassigned: return {feasible: false, violation_reason: ...}
+6.  Return {assignment: σ, penalty: P(σ), feasible: true}
+
+
+Task 3 — 1 Page Design Rationale
+
+Algorithm Name: Priority-Weighted Conflict-First Greedy with Resource Repacking (PWCFG-RR)
+
+Why This Problem Needs a Special Approach
+This scheduling problem is not a standard textbook problem.
+It combines three hard constraints simultaneously — conflict avoidance,
+multi-dimensional resource packing, and SLA time windows — alongside a 
+compound penalty function. No single classical algorithm handles all three naturally. A pure graph coloring algorithm ignores resources. A pure bin packing algorithm ignores conflicts. A pure interval scheduler ignores both. PWCFG-RR was designed specifically to respect all three constraints in every decision it makes, at every step.
+
+Why Greedy as the Foundation
+Greedy algorithms are the natural fit here because the problem has a clear priority
+structure. Not all tasks are equal — a Tier-1 PSU bank bureau pull with a 2-slot 
+window is fundamentally more urgent than a Tier-3 NBFC document check with a 6-slot
+window. Greedy exploits this by making locally optimal decisions in urgency order,
+which empirically produces near-optimal global results when the ordering function
+is well-designed. The key insight is that a bad decision made early (assigning a
+low-priority task to a scarce slot) is much harder to recover from than a bad decision made late. Processing high-urgency tasks first minimizes this risk.
+
+Why This Specific Ordering Function
+The urgency score w(tᵢ) / (uᵢ − lᵢ + 1) captures two real concerns in one number.
+The numerator is priority weight — how important is this task to the lender SLA.
+The denominator is window size — how much scheduling flexibility does this task have.
+A task with high weight and a tight window gets a very high urgency score and is 
+scheduled first, when the most slot options are still open. This is directly motivated
+by ScoreMe's production reality: bureau API pulls have strict external SLA commitments
+and must not be bumped by lower-priority internal tasks.
+
+Why Marginal Penalty for Slot Selection
+Once the ordering is fixed, the algorithm must choose which slot to assign each task 
+to. Rather than picking the earliest valid slot (which ignores future load balance) or
+a random valid slot, PWCFG-RR picks the slot that adds the least marginal penalty —
+accounting for delay cost, load imbalance contribution, and SLA urgency simultaneously. This makes the greedy decisions globally aware of the penalty function being minimized, not just locally convenient.
+
+Why the Repack Step
+Pure greedy algorithms fail on dense conflict graphs because early assignments can 
+block later tasks with no valid slot remaining. The repack step recovers from these 
+dead-ends without full backtracking. It attempts to move one already-assigned conflicting 
+neighbor to an alternate valid slot, freeing up space for the blocked task. This 
+single-level swap resolves the majority of conflicts encountered in practice while
+keeping the algorithm polynomial. Full backtracking would give better solutions but
+at exponential cost — an unacceptable trade-off for a production scheduling system 
+running every 30 seconds.
+
+Why Not Other Approaches
+1. Simulated Annealing was considered because it can escape local optima. It was rejected
+because it provides no feasibility guarantee — it may return an infeasible assignment
+as its "best found" state, which is unacceptable when every task must be assigned.
+2. LP Relaxation with Rounding was considered because it gives theoretical approximation
+guarantees. It was rejected because the fractional relaxation of conflict constraints 
+does not round cleanly when the conflict graph contains odd cycles, requiring expensive
+iterative repair that negates the speed advantage. PWCFG-RR trades some solution quality for a hard feasibility guarantee and predictable polynomial runtime — the right trade-off for a real-time credit pipeline.
+

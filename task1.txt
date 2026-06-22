@@ -1,0 +1,30 @@
+Approach: Reduction from 3-SAT
+Construction:
+Given a 3-SAT instance with variables x₁...xₘ and clauses C₁...Cₙ, 
+construct a scheduling instance as follows:
+
+1. For each variable xᵢ, create two tasks: T_xᵢ (true) and T_¬xᵢ (false)
+
+Add a conflict edge between them → they can't be in the same slot (encoding "pick one literal")
+Assign SLA window [1, 2] and identical resources → fits in any slot
+
+2. For each clause Cⱼ = (a ∨ b ∨ c), create a "clause task" T_Cⱼ
+
+Add conflict edges to all tasks not satisfying this clause
+SLA window [3, K] → must run in a later slot
+Resource requirement = full slot capacity minus ε → forces exactly one co-resident task
+
+3. Slot setup: K = m + n slots, uniform resources
+
+Feasibility Direction (3-SAT → valid schedule):
+If 3-SAT is satisfiable, assign T_xᵢ to slot 1 if xᵢ = true, else T_¬xᵢ. 
+Each clause has at least one satisfying literal — assign T_Cⱼ to a slot with that 
+literal's task. No conflicts, no capacity exceeded, all SLAs met.
+
+
+Completeness Direction (valid schedule → 3-SAT):
+If a valid schedule exists, the slot assignment of literal tasks gives a 
+consistent truth assignment. Since clause tasks must share a slot with at 
+least one satisfying literal (otherwise the conflict graph disallows it), every 
+clause is satisfied.
+

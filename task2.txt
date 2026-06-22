@@ -1,0 +1,19 @@
+Base penalty given:
+P_base(σ) = Σᵢ  w(tᵢ) × σ(tᵢ)
+(weighted slot index — higher slot = more delay = higher cost)
+Extension: Add Load Imbalance Penalty + SLA Urgency Penalty
+P(σ) = P_base(σ)  +  λ₁ × LI(σ)  +  λ₂ × SU(σ)
+Term 1 — Load Imbalance (LI):
+LI(σ) = Σ_s  max_d [ (Σ_{tᵢ: σ(tᵢ)=s} r_d(tᵢ)) / C_d(s) ]  −  avg_s[ ... ]
+Penalizes slots that are much more loaded than others. A slot at 95% CPU while others sit at 10% is operationally fragile (any spike causes failure).
+Term 2 — SLA Urgency (SU):
+SU(σ) = Σᵢ  w(tᵢ) × max(0, σ(tᵢ) − lᵢ) / (uᵢ − lᵢ + 1)
+Tasks assigned near their deadline boundary carry breach risk. This term scales the
+ penalty by how close to the deadline the task was placed.
+
+Why this extension is valid:
+
+1. Formally defined as closed-form mathematical expressions
+2. Computable in O(n·K·d) — polynomial
+3. Monotonically meaningful: minimizing LI → balanced load; minimizing SU → tasks run early in their windows
+4. Non-trivial: neither reduces to a constant nor duplicates P_base
