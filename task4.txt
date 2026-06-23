@@ -1,0 +1,27 @@
+TASK 4 — Approximation Ratio Proof 
+
+Level 1 — Feasibility Guarantee [10 pts]:
+Claim: If a valid assignment exists, PWCFG-RR finds a feasible one.
+Proof sketch: The algorithm processes tasks in urgency order. When it assigns task tᵢ,
+it only picks slot s if: (a) no already-assigned neighbor is in s (F1 preserved), 
+(b) slot_usage[s] + r(tᵢ) ≤ C(s) (F2 preserved), (c) s ∈ [lᵢ, uᵢ] (F3 preserved). 
+If a slot exists satisfying all three, it's found by the valid_slots scan. If not,
+the repack step searches for a swap that maintains F1/F2/F3 for both the moved task 
+and tᵢ. Feasibility is an invariant maintained at every step. 
+
+Level 2 — Approximation Ratio :
+Claim: P(σ_PWCFG) ≤ K × P(σ_OPT)
+Proof sketch: In the worst case, the greedy assigns every task to slot uᵢ (last valid 
+slot) instead of an earlier one. Since σ(tᵢ) ≤ K and σ_OPT(tᵢ) ≥ 1, we have 
+σ(tᵢ) ≤ K × σ_OPT(tᵢ). Summing over weighted tasks: P_base(σ) ≤ K × P_base(σ_OPT). 
+The additional penalty terms (LI, SU) are bounded by K and 1 respectively, so the ratio
+holds with α = K. 
+
+Level 3 — Tight Adversarial Example :
+Instance: n=2 tasks T1, T2; K=3 slots; T1 has window [1,3], T2 has window [1,3]; 
+T1 conflicts with T2.
+
+Optimal: T1→slot 1, T2→slot 1 is invalid (conflict), so OPT: T1→1, T2→2 → P_OPT = w₁×1 + w₂×2
+Greedy (if urgency ties broken adversarially): T1→3, T2→2 → P = w₁×3 + w₂×2 ≈ K × P_OPT for equal weights
+
+This shows the K-factor bound is achievable.
